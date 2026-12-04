@@ -41,6 +41,7 @@
       <thead>
         <tr>
           <th v-for="column in meta.fields" :key="column">{{ column }}</th>
+          <th v-for="column in meta.extraColumns ?? []" :key="column.field">{{ column.label }}</th>
           <th>当前状态</th>
           <th>可执行动作</th>
         </tr>
@@ -48,6 +49,7 @@
       <tbody>
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
+          <td v-for="column in meta.extraColumns ?? []" :key="column.field">{{ row[column.field] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
             <button
@@ -63,7 +65,7 @@
           </td>
         </tr>
         <tr v-if="!rows.length">
-          <td :colspan="meta.fields.length + 2" class="empty-state">
+          <td :colspan="meta.fields.length + (meta.extraColumns?.length ?? 0) + 2" class="empty-state">
             暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
           </td>
         </tr>
@@ -88,13 +90,16 @@
 
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
-      <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
+      <span v-if="successMessage" class="success-text">{{ successMessage }}</span>
+      <span v-else-if="errorMessage" class="error-text">{{ errorMessage }}</span>
     </footer>
+
+    <ModuleTracePanel :module-key="meta.key" :refresh-key="refreshKey" />
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import {
   createEntry,
@@ -103,13 +108,17 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/local-service'
+import { storageKey } from '@/data/local-store'
 import type { EntryRow } from '@/data/types'
+import ModuleTracePanel from './ModuleTracePanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
 const errorMessage = ref('')
+const successMessage = ref('')
+const refreshKey = ref(0)
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
@@ -147,12 +156,14 @@ async function exportRows() {
 function openCreate() {
   createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
   errorMessage.value = ''
+  successMessage.value = ''
   showCreate.value = true
 }
 
 async function submitCreate() {
   creating.value = true
   errorMessage.value = ''
+  successMessage.value = ''
   try {
     const result = await createEntry(meta.key, createValues.value)
     if (!result.ok) throw new Error(result.message)
@@ -167,12 +178,15 @@ async function submitCreate() {
 
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
+  successMessage.value = ''
   try {
     const result = await applyAction(meta.key, Number(row.id), action)
     if (!result.ok) throw new Error(result.message)
+    successMessage.value = result.message
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
+    await reload()
   }
 }
 
@@ -185,10 +199,25 @@ async function reload() {
     if (current !== requestNumber) return
     rows.value = payload.items
     total.value = payload.total
+    refreshKey.value += 1
   } catch (error) {
     if (current === requestNumber) errorMessage.value = error instanceof Error ? error.message : '业务列表读取失败'
   }
 }
 
-onMounted(reload)
+// 其它标签页写入 localStorage 后，本页自动同步，无需手工刷新，也不会再用旧缓存覆盖。
+function handleStorage(event: StorageEvent) {
+  if (event.key === storageKey()) {
+    void reload()
+  }
+}
+
+onMounted(() => {
+  void reload()
+  window.addEventListener('storage', handleStorage)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('storage', handleStorage)
+})
 </script>

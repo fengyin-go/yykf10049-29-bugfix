@@ -8,6 +8,11 @@ export type EntryRow = {
   [field: string]: string | number | boolean
 }
 
+export type ExtraColumn = {
+  label: string
+  field: string
+}
+
 export type ModuleMeta = {
   key: string
   name: string
@@ -19,6 +24,8 @@ export type ModuleMeta = {
   actionTargets: Record<string, string>
   hold?: { action: string; source: string; match_field: string; source_status: string; message: string } | null
   metrics: string[]
+  /** 由本地服务派生、只用于展示的附加列（不参与登记与导出）。 */
+  extraColumns?: ExtraColumn[]
 }
 
 export type PageResult = {

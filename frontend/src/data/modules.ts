@@ -25,6 +25,10 @@ export const MODULES: ModuleMeta[] = [
     hold: null,
     actionTargets: {"样品确认": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"},
     metrics: ["样品总数", "待确认样品", "已确认样品"],
+    extraColumns: [
+      { label: "照片证据待办", field: "照片证据待办" },
+      { label: "关联照片证据", field: "关联照片证据" },
+    ],
   },
   {
     key: "bag",
@@ -49,6 +53,10 @@ export const MODULES: ModuleMeta[] = [
     hold: null,
     actionTargets: {"照片确认": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"},
     metrics: ["照片总数", "待确认照片", "已确认照片"],
+    extraColumns: [
+      { label: "关联样品编号", field: "关联样品编号" },
+      { label: "证据状态", field: "证据状态" },
+    ],
   },
   {
     key: "route",

@@ -35,9 +35,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { loadOverview } from '@/api/local-service'
+import { storageKey } from '@/data/local-store'
 import type { OverviewResult } from '@/data/types'
 
 const cards = ref<OverviewResult['cards']>([])
@@ -49,5 +50,18 @@ function refresh() {
   moduleRows.value = payload.modules
 }
 
-onMounted(refresh)
+function handleStorage(event: StorageEvent) {
+  if (event.key === storageKey()) {
+    refresh()
+  }
+}
+
+onMounted(() => {
+  refresh()
+  window.addEventListener('storage', handleStorage)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('storage', handleStorage)
+})
 </script>
